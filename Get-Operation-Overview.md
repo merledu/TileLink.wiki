@@ -160,3 +160,104 @@ This is rightly so, since we are providing the `a_address = 0` we need to read t
 
 Which means **Input 2** was incorrect and fails in the verification check ❌ 
 
+#### Test Case: Example 2 (Reading Byte FF from Memory)
+
+##### Input 1:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h6 | 'h0 | 'b0100
+
+With these inputs incoming let's analyse what is happening in the wires we declared `mask`, `addr_chk`, `mask_chk`.
+
+##### mask
+mask = (1 << a_address(1,0))
+
+a_address bits are as follows:
+| a_address[31] | a_address[30] | ... | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------
+| 0 | 0 | ... | 1 | 0
+
+Since we extract the first two bits of `a_address` we get `'b10`
+
+So `'b0001 << 'b10` results in `'b0100` or `'d4`
+
+Which means,
+```scala
+mask := 4.U
+```
+##### addr_chk
+Since we have `a_size = 0` so our `when` block executes and `addr_chk` is set to true. So,
+```scala
+addr_chk := true.B
+```
+##### mask_chk
+We are using the `mask` and `a_mask` to set this wire. Currently we have `mask := 'b0100` and `a_mask := 'b0100`.
+
+In the first step we do a bitwise AND operation between `a_mask` and inverted `mask` as:
+
+`a_mask & ~mask`
+
+This results in
+
+`'b0100 & 'b1011 = 'b0000`
+
+The .orR returns false since no bit is set.
+
+`'b0000.orR` returns false.B
+
+Then we invert the result returned from `.orR`, `~false.B` which makes `mask_chk := true.B` and passes the check.
+
+This test passes correctly as if you see the memory diagram above the byte `F F` is at subword address location `'h6` and the `a_mask = 'b0100` correctly activates the second byte lane where `F F` is present which means there are no errors in the inputs passed.
+
+Which means **Input 1** was correct and passes in the verification check ✅ 
+
+Let's try with another input.
+
+##### Input 2:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h6 | 'h0 | 'b1100
+
+With these inputs incoming let's analyse what is happening in the wires we declared `mask`, `addr_chk`, `mask_chk`.
+
+##### mask
+mask = (1 << a_address(1,0))
+
+a_address bits are as follows:
+| a_address[31] | a_address[30] | ... | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------
+| 0 | 0 | ... | 1 | 0
+
+Since we extract the first two bits of `a_address` we get `'b10`
+
+So `'b0001 << 'b10` results in `'b0100` or `'d4`
+
+Which means,
+```scala
+mask := 4.U
+```
+##### addr_chk
+Since we have `a_size = 0` so our `when` block executes and `addr_chk` is set to true. So,
+```scala
+addr_chk := true.B
+```
+##### mask_chk
+We are using the `mask` and `a_mask` to set this wire. Currently we have `mask := 'b0100` and `a_mask := 'b1100`.
+
+In the first step we do a bitwise AND operation between `a_mask` and inverted `mask` as:
+
+`a_mask & ~mask`
+
+This results in
+
+`'b1100 & 'b1011 = 'b1000`
+
+The .orR returns true since a bit is set.
+
+`'b1000.orR` returns true.B
+
+Then we invert the result returned from `.orR`, `~true.B` which makes `mask_chk := false.B` and fails the check.
+
+The check rightly fails since we have `a_size = 0` which means we need to read only one byte of data at any given time and while giving the inputs we set `a_mask = 'b1100` which tells to read two bytes lanes and this is not allowed under the provided circumstances, so our logic correctly fails the test.
+
+Which means **Input 2** was incorrect and fails in the verification check ❌ 
