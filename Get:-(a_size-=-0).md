@@ -1,0 +1,1 @@
+This page deals with `Get` operation when `a_size = 0`
