@@ -5,7 +5,7 @@ This configuration means that the master wants to read a single byte of data. It
 
 For this overview we will assume the following memory organisation
 
-![Memory](https://github.com/hadirkhan10/TileLink/blob/master/docs/assets/tilelink.png)
+![Memory](https://github.com/hadirkhan10/TileLink/blob/master/docs/assets/memory.png)
 
 ### a_address and a_mask Possibilities
 Since we are reading a single byte (`a_size = 0`) the `a_address` can not only have word aligned but subword aligned addressing as well. The `a_mask` selects the byte lane to read from. Which means if we want to read from the zeroth byte lane then `a_mask = 'b0001`. One HIGH bit of 
