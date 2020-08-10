@@ -33,3 +33,61 @@ So if we want to read the zeroth byte `E F` from the above memory we will set `a
 So if we want to read the second byte `F F` from the above memory we will set `a_address = 'd6` and `a_mask = 'b0100`.
 
 ### Functional verification design
+Following are the points needed to be considered when dealing with reading one byte (Get: `a_size = 0`)
+1. `a_address` can be word aligned as well as subword aligned (0, 1, 2, 3, 4, 5, 6, 7, 8 ...)
+2. `a_mask` must have only one bit active at any given time.
+3. `a_mask` must be aligned with `a_address` at any given time according to the table given above.
+
+```scala
+// Our own mask created using the a_address
+// If data bus width (DBW) is 32-bits then 32/8 = 4 bytes so a_mask uses 4 bits to represent the active byte lane.
+
+val mask = Wire(UInt((DBW/8).W))
+mask := (1 << a_address(1,0))
+
+// Creating two wires of Chisel.Bool type in order to set them `true.B` if the check is passed or `false.B` if the check is failed.
+val addr_chk = Wire(Bool())
+val mask_chk = Wire(Bool())
+
+when(a_size === 0.U) {
+  addr_chk := true.B
+  mask_chk := ~((a_mask & ~mask).orR)  
+}
+```
+Here we created our own mask to check against the a_mask we receive from the Host. In the `when` block we are checking for the `one byte` condition and we hardwired `addr_chk := true.B` as discussed above that address can be word as well as subword aligned so by default we pass the check.
+
+For `mask_chk` we have set up a logic which ensures that at a given time only one bit of a_mask is set and is aligned with the address as shown in the table above.
+
+We will go through some test cases to ensure the logic works well and is lucid.
+
+#### Test Case: Example 1 (Reading Byte EF from Memory)
+
+##### Input 1:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h0 | 'h0 | 'b0001
+
+With these inputs incoming let's analyse what is happening in the wires we declared `mask`, `addr_chk`, `mask_chk`.
+
+##### mask
+mask = (1 << a_address(1,0))
+
+a_address bits are as follows:
+| a_address[31] | a_address[30] | ... | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------
+| 0 | 0 | ... | 0 | 0
+
+Since we extract the first two bits of `a_address` we get `'b00`
+
+So `'b0001 << 'b00` results in the same `'b0001` or `'d1`
+
+Which means,
+```scala
+mask := 1.U
+```
+##### addr_chk
+Since we have `a_size = 0` so our `when` block executes and `addr_chk` is set to true. So,
+```scala
+addr_chk := true.B
+```
+##### mask_chk
