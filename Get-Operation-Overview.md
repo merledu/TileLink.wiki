@@ -108,3 +108,55 @@ The `.orR` is a Chisel function for OR Reduction. Which returns true if any bit 
 Then we invert the result returned from `.orR`, `~false.B` which makes `mask_chk := true.B` and passes the check.
 
 Which means **Input 1** was correct and passes the verification check ✅ 
+
+Now let's test another input under the same example where we want to read the byte `E F` from Memory.
+
+##### Input 2:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h0 | 'h0 | 'b0010
+
+With these inputs incoming let's analyse what is happening in the wires we declared `mask`, `addr_chk`, `mask_chk`.
+
+##### mask
+mask = (1 << a_address(1,0))
+
+a_address bits are as follows:
+| a_address[31] | a_address[30] | ... | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------
+| 0 | 0 | ... | 0 | 0
+
+Since we extract the first two bits of `a_address` we get `'b00`
+
+So `'b0001 << 'b00` results in the same `'b0001` or `'d1`
+
+Which means,
+```scala
+mask := 1.U
+```
+##### addr_chk
+Since we have `a_size = 0` so our `when` block executes and `addr_chk` is set to true. So,
+```scala
+addr_chk := true.B
+```
+##### mask_chk
+We are using the `mask` and `a_mask` to set this wire. Currently we have `mask := 'b0001` and `a_mask := 'b0010`.
+
+In the first step we do a bitwise AND operation between `a_mask` and inverted `mask` as:
+
+`a_mask & ~mask`
+
+This results in
+
+`'b0010 & 'b1110 = 'b0010`
+
+This time the .orR returns true since a bit is set.
+
+`'b0010.orR` returns true.
+
+Then we invert the result returned from `.orR`, `~true.B` which makes `mask_chk := false.B` and fails the check.
+
+This is rightly so, since we are providing the `a_address = 0` we need to read the zeroth byte lane not the first byte lane which means the `a_mask` must have been `'b0001` instead of `b0010` which is incorrect and our logic implementation catches this error and fails the test pass resulting in error being generated.
+
+Which means **Input 2** was incorrect and fails in the verification check ❌ 
+
