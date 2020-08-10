@@ -91,3 +91,20 @@ Since we have `a_size = 0` so our `when` block executes and `addr_chk` is set to
 addr_chk := true.B
 ```
 ##### mask_chk
+We are using the `mask` and `a_mask` to set this wire. Currently we have `mask := 'b0001` and `a_mask := 'b0001`.
+
+In the first step we do a bitwise AND operation between `a_mask` and inverted `mask` as:
+
+`a_mask & ~mask`
+
+This results in
+
+`'b0001 & 'b1110 = 'b0000`
+
+The `.orR` is a Chisel function for OR Reduction. Which returns true if any bit is set. Here it checks if any bit is set or not. As seen above there are no bits set so
+ 
+`'b0000.orR` returns false.
+
+Then we invert the result returned from `.orR`, `~false.B` which makes `mask_chk := true.B` and passes the check.
+
+Which means **Input 1** was correct and passes the verification check ✅ 
