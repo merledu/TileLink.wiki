@@ -1,0 +1,1 @@
+This page deals with the configuration when the operation is a `Get` and `a_size = 2` which indicates the Host wants to read 4 bytes or a word and expects that data from the device in `AccessAckData` response.
