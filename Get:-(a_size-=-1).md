@@ -68,6 +68,12 @@ We will go through some test cases to explain the reasoning for this logic and e
 With these inputs incoming let's analyse what is happening in the wires we declared `addr_chk`, `mask_chk`.
 **Note**: We won't be using the `mask` wire in this condition.
 
+Let's visualise the a_address bits in a concise way:
+
+| a_address[31] | a_address[30] | ... | a_address[2] | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------ | -----------
+| 0 | 0 | ... | 1 | 1 | 0
+
 ##### addr_chk
 The `addr_chk` is wired with the logic which ensures that the zeroth bit must **not** be set in order to ensure even addressing.
 
@@ -81,3 +87,46 @@ because a_address(0) gives `'b0` in this case and inverting it results in `'b1` 
 We know that a_mask in this condition must always have 2 bits HIGH, they must be contiguous and they must be select either the LSB byte lanes `'b0011` or the MSB byte lanes `'b1100`. 
 
 In this condition we have `a_mask = 'b1100` as input coming in. We use a `Mux()` construct of Chisel to control the wiring of `mask_chk`. The condition for the `Mux` is the first bit of `a_address`. If this bit is set it means the address we are getting is not word aligned and can be the following (2, 6, 10, 14, 18, 22 ... ) and we use this logic `~((a_mask & "b0011".U).orR)` to set the `mask_chk`. Otherwise, if the first bit of `a_address` is not set, we use the next logic `~((a_mask & "b1100".U).orR)` to set the `mask_chk`.
+
+In our case (considering the input we receive), the first bit of `a_address` is set as can be seen above where we visualise the `a_address` bits which means the address we receive would be even but not word aligned. So the first condition of `Mux()` would be used to wire the `mask_chk`.
+
+Let's see what is happening in the logic `~((a_mask & "b0011".U).orR)`. This logic needs to ensure that the received `a_mask` must be set as `'b1100`.
+
+We AND the `a_mask` with `"b0011".U` which results in `1100 & 0011 = 0000`.
+
+Then we use the `.orR` OR reduction to check if any bits are set. Here `'b0000.orR` returns `false.B` since no bits are set.
+
+Finally, we invert the result `~false.B` which results in:
+```scala
+mask_chk := true.B
+```
+
+This means that since **Input 1** parameters were correct our logic correctly ensures they are right and passes the check. ✅ 
+
+Let's repeat the same test case with wrong a_address and then with wrong a_mask.
+
+##### Input 2:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h3 | 'h1 | 'b1100
+
+We just changed the `a_address` and kept the `a_size` and `a_mask` same.
+
+With these inputs incoming let's analyse what is happening in the wires we declared `addr_chk`, `mask_chk`.
+
+Let's visualise the `a_address` bits:
+
+| a_address[31] | a_address[30] | ... | a_address[2] | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------ | -----------
+| 0 | 0 | ... | 0 | 1 | 1
+
+##### addr_chk
+Since we extract the zeroth bit and invert it `~a_address(0)` so we get,
+```scala
+addr_chk := false.B
+```
+because a_address(0) gives `'b1` in this case and inverting it results in `'b0` or `false.B`
+
+This means that our address check fails and even if `a_mask` is set correctly and `mask_chk` passes, we have a wrong address and this will generate an error and our test case with these inputs, fails. ❌ 
+
+
