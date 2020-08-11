@@ -38,3 +38,7 @@ when(a_size === 0.U) {    // 1 Byte covered in Get: (a_size = 0)
 }
 ```
 **Note**: The code above is taken from the previous case where `a_size = 1` and was modified to deal with `a_size = 2` as well.
+
+Here we simply check for word alignment by checking the first two bits of the `a_address`. If both the bits of `a_address` are not set it means that the address is word aligned. If any of them is set then the address would not be word aligned.
+
+The logic `~(a_address(2,0).orR)` wired with `addr_chk` just validates what is described above. It extracts the first two bits and uses the `.orR` reduction to check if any bit is set or not. If any bit is set then `.orR` returns `true.B` and then the inverter inverts the result as `~true.B` to `false.B` which fails the `addr_chk`.
