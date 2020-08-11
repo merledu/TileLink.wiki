@@ -54,3 +54,30 @@ when(a_size === 0.U) {    // 1 Byte covered in Get: (a_size = 0)
 **Note**: The code above is taken from the previous case where `a_size = 0` and was modified to deal with `a_size = 1` as well.
 
 This time we need to check the `a_address` as well since it must be even. So we extract the zeroth bit of `a_address` with `a_address(0)`. If this bit is set then the address would be odd and we would invert the result to `'b0` in order to make the `addr_chk := false.B`.
+
+The logic for handling `mask_chk` ensures that any given time only two bits are HIGH due to `a_size = 1` and they must be contiguous and must only be either `'b0011` or `'b1100` according to the address provided. 
+
+We will go through some test cases to explain the reasoning for this logic and ensure the logic works well i.e passes the check when inputs are correct and fails them if the inputs are wrong.
+
+#### Test Case: Example 1 (Reading two bytes 2FFF from Memory)
+##### Input 1:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h6 | 'h1 | 'b1100
+
+With these inputs incoming let's analyse what is happening in the wires we declared `addr_chk`, `mask_chk`.
+**Note**: We won't be using the `mask` wire in this condition.
+
+##### addr_chk
+The `addr_chk` is wired with the logic which ensures that the zeroth bit must **not** be set in order to ensure even addressing.
+
+Since we extract the zeroth bit and invert it `~a_address(0)` so we get,
+```scala
+addr_chk := true.B
+```
+because a_address(0) gives `'b0` in this case and inverting it results in `'b1` or `true.B`
+
+##### mask_chk
+We know that a_mask in this condition must always have 2 bits HIGH, they must be contiguous and they must be select either the LSB byte lanes `'b0011` or the MSB byte lanes `'b1100`. 
+
+In this condition we have `a_mask = 'b1100` as input coming in. We use a `Mux()` construct of Chisel to control the wiring of `mask_chk`. The condition for the `Mux` is the first bit of `a_address`. If this bit is set it means the address we are getting is not word aligned and can be the following (2, 6, 10, 14, 18, 22 ... ) and we use this logic `~((a_mask & "b0011".U).orR)` to set the `mask_chk`. Otherwise, if the first bit of `a_address` is not set, we use the next logic `~((a_mask & "b1100".U).orR)` to set the `mask_chk`.
