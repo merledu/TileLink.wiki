@@ -108,7 +108,7 @@ Let's repeat the same test case with wrong a_address and then with wrong a_mask.
 ##### Input 2:
 | a_address[31:0] | a_size[1:0] | a_mask[3:0] |
 | --------- | ------ | ------ |
-| 'h3 | 'h1 | 'b1100
+| 'h7 | 'h1 | 'b1100
 
 We just changed the `a_address` and kept the `a_size` and `a_mask` same.
 
@@ -118,7 +118,7 @@ Let's visualise the `a_address` bits:
 
 | a_address[31] | a_address[30] | ... | a_address[2] | a_address[1] | a_address[0]
 | ------------- | ------------- | ---- | ----------- | ------------ | -----------
-| 0 | 0 | ... | 0 | 1 | 1
+| 0 | 0 | ... | 1 | 1 | 1
 
 ##### addr_chk
 Since we extract the zeroth bit and invert it `~a_address(0)` so we get,
@@ -129,4 +129,33 @@ because a_address(0) gives `'b1` in this case and inverting it results in `'b0` 
 
 This means that our address check fails and even if `a_mask` is set correctly and `mask_chk` passes, we have a wrong address and this will generate an error and our test case with these inputs, fails. ❌ 
 
+Now let's try with the correct address but wrong alignment of `a_mask`.
+
+##### Input 3:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h6 | 'h1 | 'b0011
+
+Here the `a_address` is correct but since the address is not word aligned `a_mask` cannot select LSB byte lanes `'b0011`. Let's see if you verification logic correctly catches the error and fails the `mask_chk`.
+
+Let's visualise the `a_address` bits:
+
+| a_address[31] | a_address[30] | ... | a_address[2] | a_address[1] | a_address[0]
+| ------------- | ------------- | ---- | ----------- | ------------ | -----------
+| 0 | 0 | ... | 1 | 1 | 0
+
+
+##### mask_chk
+In this condition we have `a_mask = 'b0011` as input coming in. Since the first bit of `a_address` is set as shown above, the `Mux()` would wire the `mask_chk` with this logic `~((a_mask & "b0011".U).orR)`.
+
+We AND the `a_mask` with `"b0011".U` which results in `0011 & 0011 = 0011`.
+
+Then we use the `.orR` OR reduction to check if any bits are set. Here `'b0011.orR` returns `true.B` since some bits are set.
+
+Finally, we invert the result `~true.B` which results in:
+```scala
+mask_chk := false.B
+```
+
+And this correctly ensures that our check fails the input case where the `a_mask` was incorrectly configured. ❌ 
 
