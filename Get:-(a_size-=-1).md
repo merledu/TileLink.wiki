@@ -159,3 +159,4 @@ mask_chk := false.B
 
 And this correctly ensures that our check fails the input case where the `a_mask` was incorrectly configured. ❌ 
 
+Since this overview got lengthy as well, we will keep it till here and not cover the second example 😄 . But hopefully, the explanation would help self-understand the second example as well.
