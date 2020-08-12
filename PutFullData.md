@@ -98,3 +98,32 @@ This results in
 The `.orR` is a Chisel function for OR Reduction. Which returns true if any bit is set. Here it checks if any bit is set or not. As seen above there is a bit set so,
  
 `'b0001.orR` returns true. Which makes the `fulldata_chk := true.B` and passes the check. ✅ 
+
+##### Input 2:
+| a_address[31:0] | a_size[1:0] | a_mask[3:0] |
+| --------- | ------ | ------ |
+| 'h0 | 'h0 | 'b0100
+
+With these inputs incoming let's analyse what is happening in the wires `mask` and `fulldata_chk`.
+
+Since the `a_address = 'h0` same as the above **Input 1** the `mask` would be set as:
+```scala
+mask := 1.U
+```
+##### fulldata_chk
+We are using the `mask` and `a_mask` to set this wire. Currently we have `mask := 'b0001` and `a_mask := 'b0100`.
+
+In the first step we do a bitwise AND operation between `a_mask` and `mask` as:
+
+`a_mask & mask`
+
+This results in
+
+`'b0001 & 'b0100 = 'b0000`
+
+The `.orR` is a Chisel function for OR Reduction. Which returns true if any bit is set. Here it checks if any bit is set or not. As seen above there is no bit set so,
+ 
+`'b0000.orR` returns false. Which makes the `fulldata_chk := false.B` and fails the check. ❌ 
+
+This check rightly fails since the `a_address` and `a_mask` are not aligned. If `a_address = 'h0` then `a_mask` must only be `'b0001` to write the first byte of data on to the first address location. According to the tilelink specification `a_address`, `a_size` and `a_mask` must correspond with one another. (See page 56)
+
