@@ -11,5 +11,5 @@ As the names suggest `PutFullData` **must** write all the data as indicated by t
 Writes with `PutPartialData` can be aligned with `a_size` or can be less than it. `PutPartialData` indicates the size of the data that the Host **might** write to the Device but can be less than it. So for example if `a_size = 1` it means that the Host intends to write 2 bytes of data then the deciding factor is `a_mask`, it can either select two active byte lanes to write data or it can also select one byte lane to write data.
 
 Further elaboration of each operation is covered in these pages:
-1. [PutFullData](https://google.com)
-2. [PutPartialData](https://google.com)
+1. [PutFullData](https://github.com/hadirkhan10/TileLink/wiki/PutFullData)
+2. [PutPartialData](https://github.com/hadirkhan10/TileLink/wiki/PutPartialData)
