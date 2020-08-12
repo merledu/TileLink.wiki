@@ -5,4 +5,4 @@ This wiki deals with the implementation specification of the TileLink Uncached L
 
 ### Index 
 * [Get Operation](https://github.com/hadirkhan10/TileLink/wiki/Get-Operation-Overview)
-* [Put Operation](https://google.com)
+* [Put Operation](https://github.com/hadirkhan10/TileLink/wiki/Put-Operation-Overview)
