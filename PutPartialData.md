@@ -1,0 +1,1 @@
+This page deals with the elaboration of `PutPartialData` operation.
