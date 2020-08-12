@@ -6,4 +6,4 @@ It is strongly recommended to read the pages provided below in a linear order.
 
 1. [Get: (a_size = 0)](https://github.com/hadirkhan10/TileLink/wiki/Get:-(a_size-=-0)) (Read 1 byte)
 2. [Get: (a_size = 1)](https://github.com/hadirkhan10/TileLink/wiki/Get:-(a_size-=-1)) (Read 2 bytes)
-3. [Get: (a_size = 2)](https://google.com) (Read 4 bytes)
+3. [Get: (a_size = 2)](https://github.com/hadirkhan10/TileLink/wiki/Get:-(a_size-=-2)) (Read 4 bytes)
