@@ -153,7 +153,38 @@ when(a_size === 0.U) {    // 1 Byte covered in Get: (a_size = 0)
   fulldata_chk := Mux(a_address(1), a_mask(3,2).andR, a_mask(1,0).andR)    // New line added here
 }
 ```
-
 **Note**: This is the code that is elaborated in the [Get(a_size = 1)](https://github.com/hadirkhan10/TileLink/wiki/Get:-(a_size-=-1)) with additional code lines marked with the comments.
 
 Here we simply check if `a_address` first bit is set it means the address will be even and subword aligned (2, 6, 10, 14, 18 ...) therefore the `a_mask` must have two MSB bits set to access the byte lanes `'b1100`. This is what we are checking with the logic `a_mask(3,2).andR`. The `.andR` is AND reduction in Chisel which returns `true.B` if all bits are set otherwise returns `false.B`. Consequently, if the first bit is not set it means the addressing is word aligned (0, 4, 8, 12 ...) therefore `a_mask` must have LSB byte lanes active there it's value must be `'b0011` and this is what we check with the logic `a_mask(1,0).andR`. You must already know why `a_mask` must have two MSB bits or LSB bits set depending upon the `a_address` if you read the `Get` operation overview first. We will not be going into the details here. 
+
+### When a_size = 2
+This means that the host wants to write 2<sup>a_size</sup> = 2<sup>2</sup> = 4 bytes of data. The `a_address` is only allowed to be word aligned in this configuration i.e (0, 4, 8, 12, 16, 20 ...). The `a_mask` **must** have all bits active `'b1111` to select all active byte lanes to write.
+
+### Functional verification design
+```scala
+// Our own mask created using the a_address
+// If data bus width (DBW) is 32-bits then 32/8 = 4 bytes so a_mask uses 4 bits to represent the active byte lane.
+
+val mask = Wire(UInt((DBW/8).W))
+mask := (1 << a_address(1,0))
+
+// Creating two wires of Chisel.Bool type in order to set them `true.B` if the check is passed or `false.B` if the check is failed.
+val addr_chk = Wire(Bool())
+val mask_chk = Wire(Bool())
+val fulldata_chk = Wire(Bool())
+when(a_size === 0.U) {    // 1 Byte covered in Get: (a_size = 0)
+  addr_chk := true.B
+  mask_chk := ~((a_mask & ~mask).orR)  
+} .elsewhen(a_size === 1.U) {    // 2 Bytes covered in Get: (a_size = 1)
+  addr_chk := ~a_address(0)
+  mask_chk := Mux(a_address(1), ~((a_mask & "b0011".U).orR), ~((a_mask & "b1100".U).orR))
+  fulldata_chk := Mux(a_address(1), a_mask(3,2).andR, a_mask(1,0).andR)
+} .elsewhen(a_size === 2.U) {    // 4 Bytes
+  addr_chk := ~(a_address(2,0).orR)
+  mask_chk := true.B
+  fulldata_chk := a_mask(3,0).andR    // New line added here
+}
+```
+**Note**: This is the code that is elaborated in the [Get(a_size = 2)](https://github.com/hadirkhan10/TileLink/wiki/Get:-(a_size-=-2)) with additional code lines marked with the comments.
+
+This is as simple as it gets. The `fulldata_chk` is wired with this logic `a_mask(3,0).andR` which just ensures that all bits of `a_mask` are set in this configuration otherwise `fulldata_chk := false.B` and the check fails which will generate an error.
