@@ -37,3 +37,58 @@ The socket also has _N_ output bundles `tl_d_o` of type `TL_H2D` which carry the
 The socket has _N_ input bundle `tl_d_i` of type `TL_D2H` which carry the Channel D signals produced by the devices back to the host. The _N_ devices outside the socket will receive the request from the host through the `tl_d_o` ports, process the request and then respond back to the `tl_d_i` ports of the socket. These bundles will all be `Input` ports of the socket hence we used `Flipped` to initialise them.
 
 We have a `dev_sel` input coming in from the address decoder block. This device select signal `dev_sel` tells the logic inside the 1:N socket to route which device's data back to the host port `tl_h_o`. It's width is `log2Ceil(N+1)` bits. Which means if we have 4 devices then `log2Ceil(5) = 3`. Since `log2Ceil(4) = 2`, the `log2Ceil(5)` will give an output > 2 but in floating point which will then be rounded up to 3 . This is what the function `log2Ceil` does. We did this to ensure the `dev_sel` can have bits available to identify an address error. This will get more clearer when we look at the code. If the host provides an address which the 1:N socket cannot route to any devices, then the address decoder generates `dev_sel = N` or in this case `dev_sel = 4`. Since devices will be identified as `tl_d_o(0) ... tl_d_o(3)` the `dev_sel = 4` will indicate to route the request of host to the error responder module which will generate an error response and route it back to the host. Again if this isn't clear right now, we will discuss it later.
+
+## Creating the logic of the module
+```scala
+val tl_err_h_o = Wire(new TL_H2D)
+val tl_err_d_i = Wire(Flipped(new TL_D2H))
+```
+
+First we create two inner wire bundles that are not ports of the module but created inside the module. These bundles are used to route the request from the host to the error responder module rather than to the `tl_d_o` ports in case of an error in addressing indicated by the `dev_sel` signal. 
+
+The `tl_err_h_o` is an `TL_H2D` bundle with default wiring configuration as `Output`. This bundle of wires take the input from the `tl_h_i` port and will connect it with the error responder module.
+
+The `tl_err_d_i` is an `TL_D2H` bundle with wiring configuration as `Input` due to `Flipped(new TL_D2H)`. This bundle of wires receive the inputs from the error responder module and connects it with the `tl_h_o` port. 
+
+Refer to the diagram above to get a better idea.
+
+```scala
+for(i <- 0 until N) {
+    io.tl_d_o(i).a_valid := io.tl_h_i.a_valid && (io.dev_sel === i.asUInt)
+    io.tl_d_o(i).a_opcode := io.tl_h_i.a_opcode
+    io.tl_d_o(i).a_param := io.tl_h_i.a_param
+    io.tl_d_o(i).a_size := io.tl_h_i.a_size
+    io.tl_d_o(i).a_source := io.tl_h_i.a_source
+    io.tl_d_o(i).a_address := io.tl_h_i.a_address
+    io.tl_d_o(i).a_mask := io.tl_h_i.a_mask
+    io.tl_d_o(i).a_data := io.tl_h_i.a_data
+    io.tl_d_o(i).d_ready := io.tl_h_i.d_ready
+
+  }
+```
+Then we do a for loop to connect the  `tl_d_o` output ports with the `tl_h_i` port. The request received from the host on the `tl_h_i` port is routed to every device connected with the socket through the `tl_d_o` ports. 
+
+**Note**: The `until` in the for loop runs the iteration from 0 to N-1. So that we correctly address all the device ports from `tl_d_o(0) ... tl_d_o(3)`
+
+The logic for setting the `a_valid` as `io.tl_h_i.a_valid && (io.dev_sel === i.asUInt)` to ensure only the device we need to address will get the `a_valid = true`. We check if `dev_sel === i` which will then set `a_valid` of that device to be true.
+
+```scala
+for(id <- 0 until N) {
+    when(io.dev_sel === id.asUInt) {
+      io.tl_h_o.a_ready := io.tl_h_i.a_valid && io.tl_d_i(id).a_ready
+      io.tl_h_o.d_valid := io.tl_d_i(id).d_valid
+      io.tl_h_o.d_opcode := io.tl_d_i(id).d_opcode
+      io.tl_h_o.d_param := io.tl_d_i(id).d_param
+      io.tl_h_o.d_size := io.tl_d_i(id).d_size
+      io.tl_h_o.d_source := io.tl_d_i(id).d_source
+      io.tl_h_o.d_sink := io.tl_d_i(id).d_sink
+      io.tl_h_o.d_data := io.tl_d_i(id).d_data
+      io.tl_h_o.d_error := io.tl_d_i(id).d_error
+    } .otherwise {
+      // if dev_sel does not match any device then wire the output with error responder device
+      io.tl_h_o <> tl_err_d_i
+    }
+  }
+```
+
+Now for routing the response from the `tl_d_i` ports back to the `tl_h_o` port, we need to route the response from any one device whose `id` matches with the `dev_sel` signal. So here we again loop from 0 to N-1 and see if the `dev_sel` matches with any device port. If it doesn't it means the address is not routable by the 1:N socket and we will route the response of the error module back to the `tl_h_o` port. This is shown above by the `bulk connection` like this `io.tl_h_o <> tl_err_d_i`. This connects all the wires from the `tl_err_d_i` bundle with all the wires of the `tl_h_o` bundle. On the contrast, if the `dev_sel` matches with any device port then that device's wires are connected with the `tl_h_o` port.
