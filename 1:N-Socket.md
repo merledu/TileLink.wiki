@@ -117,4 +117,54 @@ Since we have wired all the device ports `tl_d_o[n]` and the error responder por
 
 Finally now we create the Error Responder module `tl_errResp` and wire it's input bundle `tl_errResp.io.tl_h_i` with the `tl_err_h_o` bundle that we wired above and then we wire the output of `tl_errResp` module with the `tl_err_d_i` bundle which is then connected with the `tl_h_o` of the socket as we saw above.
 
-The Error Responder module `TL_ErrResp` is covered [here](https://google.com)
+## Error Responder (TL_ErrResp)
+This module is used to drive the error response back to the host connected with the 1:N socket. 
+
+### Creating the IO of the module
+```scala
+class TL_ErrResp(implicit val conf: TLConfiguration) extends Module {
+  val io = IO(new Bundle {
+    val tl_h_i = Flipped(new TL_H2D)
+    val tl_d_o = new TL_D2H
+  })
+```
+As we know that we are going to receive an input bundle of type `TL_H2D` from the `tl_err_h_o` bundle so we create a `Flipped(new TL_H2D)` bundle named `tl_h_i` to configure the bundle wires as `Input` rather than `Output`. Further we also know that this module will send a response so we create a `TL_D2H` bundle named `tl_d_o` which is by default configured as `Output`.
+
+### Creating the logic of the module
+```scala
+val err_opcode = RegInit(TL_A_Opcode.get)
+val err_source = RegInit(0.U)
+val err_size = RegInit(0.U)
+val err_reqPending = RegInit(false.B)
+val err_rspPending = RegInit(false.B)
+```
+Here we create some initial registers of opcode, source, size, reqPending and rspPending. Upon `reset` the `err_opcode` will have the default value of `Get`. The `err_source` will be 0, the `err_size` will be 0, the `err_reqPending` will be false and the `err_rspPending` will be false as well.
+
+```scala
+when(io.tl_h_i.a_valid && io.tl_d_o.a_ready) {
+    err_reqPending := true.B
+    err_source := io.tl_h_i.a_source
+    err_opcode := io.tl_h_i.a_opcode
+    err_size := io.tl_h_i.a_size
+  } .elsewhen(!err_rspPending) {
+    err_reqPending := false.B
+  }
+
+  when((err_reqPending || err_rspPending) && !io.tl_h_i.d_ready) {
+    err_rspPending := true.B
+  } .otherwise {
+    err_rspPending := false.B
+  }
+
+  io.tl_d_o.a_ready := ~err_rspPending & ~(err_reqPending & ~io.tl_h_i.d_ready)
+  io.tl_d_o.d_valid := err_reqPending || err_rspPending
+  io.tl_d_o.d_data := Fill(conf.TL_DW/4, "hf".U)  //Return all F. If dw = 32 then 32/4 = 8 characters all 0xf
+  io.tl_d_o.d_source := err_source
+  io.tl_d_o.d_sink := 0.U
+  io.tl_d_o.d_param := 0.U
+  io.tl_d_o.d_size := err_size
+  io.tl_d_o.d_opcode := Mux(err_opcode === TL_A_Opcode.get, TL_D_Opcode.accessAckData, TL_D_Opcode.accessAck)
+  io.tl_d_o.d_error := true.B
+```
+
+This whole logic is best understandable with a step by step solution demonstrating the flow of signals and how the error responder generates the responses to be used by the 1:N socket.
