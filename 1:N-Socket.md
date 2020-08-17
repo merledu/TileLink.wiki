@@ -48,7 +48,7 @@ First we create two inner wire bundles that are not ports of the module but crea
 
 The `tl_err_h_o` is an `TL_H2D` bundle with default wiring configuration as `Output`. This bundle of wires take the input from the `tl_h_i` port and will connect it with the error responder module.
 
-The `tl_err_d_i` is an `TL_D2H` bundle with wiring configuration as `Input` due to `Flipped(new TL_D2H)`. This bundle of wires receive the inputs from the error responder module and connects it with the `tl_h_o` port. 
+The `tl_err_d_i` is an `TL_D2H` bundle with wiring configuration as `Input` due to `Flipped(new TL_D2H)`. This bundle of wires receive the response from the error responder module and connects it with the `tl_h_o` port. 
 
 Refer to the diagram above to get a better idea.
 
@@ -92,3 +92,27 @@ for(id <- 0 until N) {
 ```
 
 Now for routing the response from the `tl_d_i` ports back to the `tl_h_o` port, we need to route the response from any one device whose `id` matches with the `dev_sel` signal. So here we again loop from 0 to N-1 and see if the `dev_sel` matches with any device port. If it doesn't it means the address is not routable by the 1:N socket and we will route the response of the error module back to the `tl_h_o` port. This is shown above by the `bulk connection` like this `io.tl_h_o <> tl_err_d_i`. This connects all the wires from the `tl_err_d_i` bundle with all the wires of the `tl_h_o` bundle. On the contrast, if the `dev_sel` matches with any device port then that device's wires are connected with the `tl_h_o` port.
+
+Since we have wired all the device ports `tl_d_o[n]` and the error responder port `tl_err_d_i` with the host port `tl_h_i` what remains is connecting the `tl_h_i` port wires with `Tl_H2D` bundle `tl_err_h_o`which will then send the request from the host to the error responder module.
+
+```scala
+  tl_err_h_o.a_valid := io.tl_h_i.a_valid && (io.dev_sel === N.asUInt)
+  tl_err_h_o.a_opcode := io.tl_h_i.a_opcode
+  tl_err_h_o.a_param := io.tl_h_i.a_param
+  tl_err_h_o.a_size := io.tl_h_i.a_size
+  tl_err_h_o.a_source := io.tl_h_i.a_source
+  tl_err_h_o.a_address := io.tl_h_i.a_address
+  tl_err_h_o.a_mask := io.tl_h_i.a_mask
+  tl_err_h_o.a_data := io.tl_h_i.a_data
+  tl_err_h_o.d_ready := io.tl_h_i.d_ready
+```
+
+**Note**: The valid signal is only active when the host has send a valid request `tl_h_i.a_valid == true` and if the `dev_sel == N` and does not match any existing device port. 
+
+```scala
+  val tl_errResp = Module(new TL_ErrResp)
+  tl_errResp.io.tl_h_i <> tl_err_h_o
+  tl_err_d_i <> tl_errResp.io.tl_d_o
+```
+
+Finally now we create the Error Responder module `tl_errResp` and wire it's input bundle `tl_errResp.io.tl_h_i` with the `tl_err_h_o` bundle that we wired above and then we wire the output of `tl_errResp` module with the `tl_err_d_i` bundle which is then connected with the `tl_h_o` of the socket as we saw above.
