@@ -116,3 +116,5 @@ Since we have wired all the device ports `tl_d_o[n]` and the error responder por
 ```
 
 Finally now we create the Error Responder module `tl_errResp` and wire it's input bundle `tl_errResp.io.tl_h_i` with the `tl_err_h_o` bundle that we wired above and then we wire the output of `tl_errResp` module with the `tl_err_d_i` bundle which is then connected with the `tl_h_o` of the socket as we saw above.
+
+The Error Responder module `TL_ErrResp` is covered [here](https://google.com)
