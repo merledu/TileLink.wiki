@@ -167,4 +167,18 @@ when(io.tl_h_i.a_valid && io.tl_d_o.a_ready) {
   io.tl_d_o.d_error := true.B
 ```
 
-This whole logic is best understandable with a step by step solution demonstrating the flow of signals and how the error responder generates the responses to be used by the 1:N socket.
+Let's first analyse the flow of control signals which control the Error Responder module's response (`tl_d_o.d_valid`, `tl_d_o.a_ready`). These control signals are `tl_h_i.a_valid`, `tl_h_i.d_ready`, `tl_d_o.a_ready`, `err_reqPending`, `err_rspPending`. The best way to understand the logic above is by viewing the timing diagram shown below:
+
+![timing diagram](https://github.com/merledu/TileLink/blob/master/docs/assets/errResp_ctrlSignals.png)
+
+#### Clock Cycle: 1
+The host sends a valid request and sets it's `d_ready` to indicate it is ready to accept the response. Error Responder's `a_ready` is set which indicates that it is ready to accept the host's request. The `d_error` is by default set to true since host's request is only connected with the Error Responder if the address accessed does not exist. The `d_error` is provided by the Error Responder module when `d_valid` is set. As it can be seen above `tl_d_o.d_valid` depends upon `err_reqPending` or `err_rspPending`. First `when` block gets executed and the `err_rspPending` register is set which updates it's value in the next clock cycle.
+
+#### Clock Cycle: 2
+The `err_reqPending` register's value gets updated to high and consequently the `d_valid` gets set as well which means in this clock cycle the host receives the error response.
+
+#### Clock Cycle: 3
+The host then lowers it's valid and ready signals which means it will not accept any more responses from the Error Responder. The above logic then sets the `err_reqPending` to low which will be updated in the next clock cycle. The above logic also sets `a_ready` to low.
+
+#### Clock Cycle: 4
+The `err_reqPending` register's value gets updated to low and consequently the `d_valid` gets low as well. The logic sets `a_ready` to high so that the Error Responder is able to accept any other invalid host request and respond to it with an error.
