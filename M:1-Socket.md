@@ -148,3 +148,7 @@ for(i <- 0 until M) {
 Finally, we connect the response from the device with all the hosts by looping over them. The valid signal `d_valid` will only be high for the one whose `a_source` was forwarded by the Arbiter to the device which used it to return back the `d_source` which is then used in the logic of setting the `respValid` as discussed above.
 
 **Note**: We do not simply pass the `d_source` received from the device as is to the output since it would contain those `reqid_sub` bits in the LSB. So we extract those bits and pass in the remaining `d_source` bits to the output for the host to be received.
+
+***
+
+This ends the description for the M:1 Socket. It has been pretty long so the documentation for the Arbiter has been moved to it's own separate page [here](https://google.com).
