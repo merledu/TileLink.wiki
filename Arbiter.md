@@ -1,0 +1,1 @@
+This page is dedicated for the implementation of a fixed priority arbiter. The host connected with the lowest index port of the Arbiter is given the priority.
