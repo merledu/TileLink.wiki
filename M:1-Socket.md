@@ -39,7 +39,7 @@ The `tl_h2d` wires bundles are used to carry the request from all the _M_ hosts 
 
 The `hRequest` wires are used to carry the `a_valid` request signals from all the hosts. These will be then provided to the `Arbiter` module indicating which hosts want to send a request to the device.
 
-The `respReady` wires are used by the `Arbiter` to send the ready signal to the device indicating that out of _M_ hosts any one is ready to accept the response from the device.
+The `respReady` wires are used to indicate the device that out of _M_ hosts any one is ready to accept the response from the device.
 
 The `respValid` wires are used to indicate the host that the data being sent by the device is valid.
 
@@ -74,4 +74,77 @@ In the second line we declare a wire `shifted_id` which has bit width equal to t
 
 Next we assign the **id** of each host to the `reqid_sub` wire. This will assign id `0` to the first host, id `1` to the second host and so on. 
 
-Now in the next statement we actually calculate the value for our `shifted_id` wire. As discussed above we will place the `a_source` value bits in the MSB and the `reqid_sub` to identify the hosts in the LSB of the `shifted_id`. So we extract the bits from the incoming host's `a_source` property as follow `io.tl_h_i(i).a_source((conf.TL_AIW-STIDW)-1,0)`. Here we are extracting the bits from the `a_source` property of the incoming host request. We start extracting from the 0<sup>th</sup> bit and up till the `(TL_AIW - STIDW)-1`<sup>th</sup> bit. We know `TL_AIW = 4` and if we have 4 hosts then `STIDW = 2` then it means we extract from 0 to 1 bit `io.tl_h_i(i).a_source(1,0)`. Then we prepend the LSB bits with the `reqid_sub`, this is done inside the `Cat()` utility provided by Chisel.
+Now in the next statement we actually calculate the value for our `shifted_id` wire. As discussed above we will place the `a_source` value bits in the MSB and the `reqid_sub` to identify the hosts in the LSB of the `shifted_id`. So we extract the bits from the incoming host's `a_source` property as follow `io.tl_h_i(i).a_source((conf.TL_AIW-STIDW)-1,0)`. We start extracting from the 0<sup>th</sup> bit and up till the `(TL_AIW - STIDW)-1`<sup>th</sup> bit. We know `TL_AIW = 4` and if we have 4 hosts then `STIDW = 2` then it means we extract from 0 to 1 bit `io.tl_h_i(i).a_source(1,0)`. Then we prepend the LSB bits with the `reqid_sub`, this is done inside the `Cat()` utility provided by Chisel. Let's assume we have 2 hosts then `STIDW = 1` which means we extract from 0<sup>th</sup> bit to 2<sup>nd</sup> bit `io.tl_h_i(i).a_source(2,0)` and then append 1 bit of `reqid_sub` at the LSB which makes sense since we only need 1 bit to identify two hosts.
+
+
+```scala
+for(i <- 0 until M) {
+    hRequest(i) := tl_h2d(i).a_valid
+  }
+```
+We then wire all the `a_valid`s of the host requests coming in with the `hRequest` bundle.
+
+
+```scala
+for(i <- 0 until M) {
+    respValid(i) := io.tl_d_i.d_valid && (io.tl_d_i.d_source(STIDW-1,0) === i.asUInt)
+    respReady(i) := tl_h2d(i).d_ready && (io.tl_d_i.d_source(STIDW-1,0) === i.asUInt) && io.tl_d_i.d_valid
+  }
+```
+
+#### respValid
+As told in the beginning the `respValid` wires are used to tell the host that the response coming from the device is valid or not. For this purpose we first check if the device is sending a valid response from the device input port `tl_d_i` and then we see if the LSB bits of `d_source` i.e in case of 4 hosts `d_source(STIDW-1,0) = d_source(1,0)` which contains the `reqid_sub` field matches with the actual host to respond to which if true, sets the `respValid` of that host to true.
+
+#### respReady
+The `respReady` wires are used to indicate the device that out of _M_ hosts any one is ready to accept the response from it. We first check if the host is ready to receive the response by checking the `tl_h2d` bundle's `d_ready` signals which takes the requests from all the hosts attached with the M:1 socket and then compare the `reqid_sub` by extracting it from `d_source` of the device and see if it matches with the actual host to respond to and then also check if the incoming response from the device is valid as well, if all of this is true then we set the `respReady` of that host to true.
+
+
+Talking of Arbiter let's discuss it briefly. We will just assume it's internal working for now and analyse it later when we are done with understanding this M:1 socket first.
+
+<img src="https://github.com/merledu/TileLink/blob/master/docs/assets/tl-arbiter.png" width="500" height="250">
+
+Here is the brief overview diagram of the Arbiter and it's connection with the hosts and device. There are certain signals not explicitly shown in the diagram, just an overview is provided. The sole purpose of Arbiter is to grant any single host the access to the device **if** multiple hosts wants to communicate with the device in the same cycle.
+
+```scala
+val arb = Module(new Arbiter(M))
+arb.io.req_i := hRequest
+arb.io.ready_i := io.tl_d_i.a_ready
+arb.io.data_i <> tl_h2d
+```
+
+Here is the Arbiter module instantiated. It takes three inputs:
+1. **req_i**: This is the input for taking all the valid signals from the hosts using the `hRequest` bundle.
+2. **ready_i**: This is the input taken from the device to see if it is ready or not using the `tl_d_i.a_ready` signal.
+3. **data_i**: These are the Channel A data bundles taken from all the hosts in order to forward any one of them to the device as shown in the figure above.
+
+```scala
+io.tl_d_o.a_valid := arb.io.valid_o
+io.tl_d_o.a_opcode := arb.io.data_o.a_opcode
+io.tl_d_o.a_param := arb.io.data_o.a_param
+io.tl_d_o.a_size := arb.io.data_o.a_size
+io.tl_d_o.a_source := arb.io.data_o.a_source
+io.tl_d_o.a_address := arb.io.data_o.a_address
+io.tl_d_o.a_mask := arb.io.data_o.a_mask
+io.tl_d_o.a_data := arb.io.data_o.a_data
+io.tl_d_o.d_ready := respReady.contains(true.B)
+```
+
+After providing the inputs to the Arbiter we assume it works and handles all the scenarios of multiple masters accessing the device at the same time successfully and generates some outputs. These outputs are then used to connect with the device as show in the diagram above as well. All the fields of the device port are provided by the Arbiter excluding the `d_ready`. As discussed above `respReady` is used to indicate the device that any one of the host is ready to accept the response. So we connect the `tl_d_o.d_ready` with `respReady.contains(true.B)` which returns true if there is any wire inside the bundle `respReady` that is set to true, indicating that any one host is ready to accept the data from the device.
+
+
+```scala
+for(i <- 0 until M) {
+    io.tl_h_o(i).d_valid := respValid(i)
+    io.tl_h_o(i).d_opcode := io.tl_d_i.d_opcode
+    io.tl_h_o(i).d_param := io.tl_d_i.d_param
+    io.tl_h_o(i).d_size := io.tl_d_i.d_size
+    io.tl_h_o(i).d_source := Cat(0.U,io.tl_d_i.d_source(conf.TL_AIW-1,STIDW)) // making sure we pass the same a_source in d_source.
+    io.tl_h_o(i).d_sink := io.tl_d_i.d_sink
+    io.tl_h_o(i).d_data := io.tl_d_i.d_data
+    io.tl_h_o(i).d_error := io.tl_d_i.d_error
+    io.tl_h_o(i).a_ready := arb.io.gnt_o(i)
+  }
+```
+Finally, we connect the response from the device with all the hosts by looping over them. The valid signal `d_valid` will only be high for the one whose `a_source` was forwarded by the Arbiter to the device which used it to return back the `d_source` which is then used in the logic of setting the `respValid` as discussed above.
+
+**Note**: We do not simply pass the `d_source` received from the device as is to the output since it would contain those `reqid_sub` bits in the LSB. So we extract those bits and pass in the remaining `d_source` bits to the output for the host to be received.
