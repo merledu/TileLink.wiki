@@ -53,6 +53,11 @@ The `tl_err_d_i` is an `TL_D2H` bundle with wiring configuration as `Input` due 
 Refer to the diagram above to get a better idea.
 
 ```scala
+io.tl_h_o <> tl_err_d_i
+```
+Connecting the response of the 1:N Socket by default with the error bundle from the Error Response module. This would be connected in future with the correct device according to the `dev_sel`. If `dev_sel` does not match any device then it will remain connected with this error bundle. This is shown above by the bulk connection like this `io.tl_h_o <> tl_err_d_i`. This connects all the wires from the `tl_err_d_i` bundle with all the wires of the `tl_h_o` bundle.
+
+```scala
 for(i <- 0 until N) {
     io.tl_d_o(i).a_valid := io.tl_h_i.a_valid && (io.dev_sel === i.asUInt)
     io.tl_d_o(i).a_opcode := io.tl_h_i.a_opcode
@@ -84,14 +89,11 @@ for(id <- 0 until N) {
       io.tl_h_o.d_sink := io.tl_d_i(id).d_sink
       io.tl_h_o.d_data := io.tl_d_i(id).d_data
       io.tl_h_o.d_error := io.tl_d_i(id).d_error
-    } .otherwise {
-      // if dev_sel does not match any device then wire the output with error responder device
-      io.tl_h_o <> tl_err_d_i
     }
   }
 ```
 
-Now for routing the response from the `tl_d_i` ports back to the `tl_h_o` port, we need to route the response from any one device whose `id` matches with the `dev_sel` signal. So here we again loop from 0 to N-1 and see if the `dev_sel` matches with any device port. If it doesn't it means the address is not routable by the 1:N socket and we will route the response of the error module back to the `tl_h_o` port. This is shown above by the `bulk connection` like this `io.tl_h_o <> tl_err_d_i`. This connects all the wires from the `tl_err_d_i` bundle with all the wires of the `tl_h_o` bundle. On the contrast, if the `dev_sel` matches with any device port then that device's wires are connected with the `tl_h_o` port.
+Now for routing the response from the `tl_d_i` ports back to the `tl_h_o` port, we need to route the response from any one device whose `id` matches with the `dev_sel` signal. So here we again loop from 0 to N-1 and see if the `dev_sel` matches with any device port. If it doesn't it means the address is not routable by the 1:N socket and it will be by default connected with the error bundle as shown in the previous code explanation above.
 
 Since we have wired all the device ports `tl_d_o[n]` and the error responder port `tl_err_d_i` with the host port `tl_h_i` what remains is connecting the `tl_h_i` port wires with `Tl_H2D` bundle `tl_err_h_o`which will then send the request from the host to the error responder module.
 
@@ -172,7 +174,7 @@ Let's first analyse the flow of control signals which control the Error Responde
 ![timing diagram](https://github.com/merledu/TileLink/blob/master/docs/assets/errResp_ctrlSignals.png)
 
 #### Clock Cycle: 1
-The host sends a valid request and sets it's `d_ready` to indicate it is ready to accept the response. Error Responder's `a_ready` is set which indicates that it is ready to accept the host's request. The `d_error` is by default set to true since host's request is only connected with the Error Responder if the address accessed does not exist. The `d_error` is provided by the Error Responder module when `d_valid` is set. As it can be seen above `tl_d_o.d_valid` depends upon `err_reqPending` or `err_rspPending`. First `when` block gets executed and the `err_rspPending` register is set which updates it's value in the next clock cycle.
+The host sends a valid request `tl_h_i.a_valid = true` and sets it's ready `tl_h_i.d_ready = true` to indicate it is ready to accept the response. Error Responder's ready is set `tl_d_o.a_ready = true` which indicates that it is ready to accept the host's request. The `d_error` is by default set to true since host's request is only connected with the Error Responder if the address accessed does not exist. The `d_error` is provided by the Error Responder module when `d_valid` is set. As it can be seen above `tl_d_o.d_valid` depends upon `err_reqPending` or `err_rspPending`. First `when` block gets executed and the `err_reqPending` register is set which updates it's value in the next clock cycle.
 
 #### Clock Cycle: 2
 The `err_reqPending` register's value gets updated to high and consequently the `d_valid` gets set as well which means in this clock cycle the host receives the error response.
