@@ -151,4 +151,4 @@ Finally, we connect the response from the device with all the hosts by looping o
 
 ***
 
-This ends the description for the M:1 Socket. It has been pretty long so the documentation for the Arbiter has been moved to it's own separate page [here](https://google.com).
+This ends the description for the M:1 Socket. It has been pretty long so the documentation for the Arbiter has been moved to it's own separate page [here](https://github.com/merledu/TileLink/wiki/Arbiter).
