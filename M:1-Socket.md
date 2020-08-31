@@ -145,9 +145,11 @@ for(i <- 0 until M) {
     io.tl_h_o(i).a_ready := arb.io.gnt_o(i)
   }
 ```
-Finally, we connect the response from the device with all the hosts by looping over them. The valid signal `d_valid` will only be high for the one whose `a_source` was forwarded by the Arbiter to the device which used it to return back the `d_source` which is then used in the logic of setting the `respValid` as discussed above.
+Finally, we connect the response from the device with all the hosts by looping over them. The valid signal `d_valid` will only be high for the one whose `a_source` was forwarded by the Arbiter to the device which used it to return back the `d_source` which is then used in the logic of setting the `respValid` as discussed above. There are a few things to note here:
 
 **Note**: We do not simply pass the `d_source` received from the device as is to the output since it would contain those `reqid_sub` bits in the LSB. So we extract those bits and pass in the remaining `d_source` bits to the output for the host to be received.
+
+**Note**: We wire the `tl_h_o(i).a_ready` with the Arbiter's grant output `arb.io.gnt_o(i)`. This indicates the host that the device is ready to accept the request from the host.
 
 ***
 
